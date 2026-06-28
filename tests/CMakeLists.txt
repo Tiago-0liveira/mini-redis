@@ -18,5 +18,12 @@ target_link_libraries(tests
 				GTest::gtest_main
 )
 
+# The integration tests spawn the real server binary. Hand them its absolute
+# path at compile time, and make sure it is (re)built before the tests run.
+target_compile_definitions(tests PRIVATE
+				MINI_REDIS_BINARY="$<TARGET_FILE:mini-redis>"
+)
+add_dependencies(tests mini-redis)
+
 include(GoogleTest)
 gtest_discover_tests(tests)
