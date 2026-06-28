@@ -1,9 +1,12 @@
 #include "server.hpp"
+#include "command.hpp"
+#include "command_parser.hpp"
 
 #include <iostream>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <string.h>
 
 void Server::run()
 {
@@ -30,10 +33,12 @@ void Server::run()
     }
 
     std::cout << "Listening on port " << port << "\n";
+    sockaddr_in client_addr{};
+    socklen_t client_len = sizeof(client_addr);
 
     while (true) {
-        sockaddr_in client_addr{};
-        socklen_t client_len = sizeof(client_addr);
+    	bzero(&client_addr, client_len);
+    
         int client_fd = accept(server_fd, (sockaddr*)&client_addr, &client_len);
         std::cout << "client_fd: " << client_fd << std::endl;
 
@@ -41,7 +46,10 @@ void Server::run()
         ssize_t bytes = read(client_fd, buffer, sizeof(buffer) - 1);
         
         std::cout << "Received: " << bytes << "bytes:  " << buffer << "\n";
-
+        std::string cmd_buffer(buffer);
+        
+        CommandParser parser(cmd_buffer);
+        
         const char* response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
         write(client_fd, response, strlen(response));
         close(client_fd);

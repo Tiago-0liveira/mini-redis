@@ -1,8 +1,11 @@
-add_executable(mini-redis
-    main.cpp
+add_library(mini-redis-lib STATIC
     server.cpp
     command_parser.cpp
     store.cpp
+    command.cpp
 )
 
-target_include_directories(mini-redis PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(mini-redis-lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(mini-redis main.cpp)
+target_link_libraries(mini-redis PRIVATE mini-redis-lib)

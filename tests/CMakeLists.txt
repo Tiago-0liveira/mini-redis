@@ -16,6 +16,7 @@ add_executable(tests
 # Link against your source files + gtest
 target_link_libraries(tests
 				GTest::gtest_main
+				mini-redis-lib
 )
 
 # The integration tests spawn the real server binary. Hand them its absolute

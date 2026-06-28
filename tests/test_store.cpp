@@ -9,15 +9,16 @@
 // constants/helpers to match what you actually send and receive — the rest of
 // the file (spawning, sockets, teardown) should not need to change.
 //
-// Protocol assumed here (simple, newline-terminated text):
+// Protocol: Redis RESP (inline array encoding)
 //
-//     SET <key> <value>\r\n   ->  +OK\r\n
-//     GET <key>\r\n           ->  <value>\r\n        (key exists)
-//     GET <missing>\r\n       ->  $-1\r\n            (key missing / nil)
-//     DEL <key>\r\n           ->  :1\r\n             (number deleted)
+//     SET key val  ->  *3\r\n$3\r\nSET\r\n$<klen>\r\n<key>\r\n$<vlen>\r\n<val>\r\n
+//     GET key      ->  *2\r\n$3\r\nGET\r\n$<klen>\r\n<key>\r\n
+//     DEL key      ->  *2\r\n$3\r\nDEL\r\n$<klen>\r\n<key>\r\n
 //
-// If you go with full Redis RESP instead, only buildCommand() and the expected
-// reply strings need to change.
+// Expected replies:
+//     SET  ->  +OK\r\n
+//     GET  ->  $<vlen>\r\n<value>\r\n   (exists) | $-1\r\n (missing)
+//     DEL  ->  :<count>\r\n
 
 #include <gtest/gtest.h>
 
@@ -34,6 +35,9 @@
 #include <string>
 #include <thread>
 
+#include "../src/command_parser.hpp"
+#include "../src/command.hpp"
+
 // ---------------------------------------------------------------------------
 // PROTOCOL — edit this section to match your server.
 // ---------------------------------------------------------------------------
@@ -44,22 +48,27 @@ namespace proto {
 // hardcodes 8080 in run() — make it use the constructor's port).
 constexpr int kPort = 6399;
 
-// Build the raw bytes for each command.
-inline std::string set(const std::string& key, const std::string& value) {
-    return "SET " + key + " " + value + "\r\n";
-}
-inline std::string get(const std::string& key) {
-    return "GET " + key + "\r\n";
-}
-inline std::string del(const std::string& key) {
-    return "DEL " + key + "\r\n";
+// Encode a single RESP bulk string: $<len>\r\n<data>\r\n
+static inline std::string bulk(const std::string& s) {
+    return "$" + std::to_string(s.size()) + "\r\n" + s + "\r\n";
 }
 
-// Expected replies.
-inline std::string okReply()                       { return "+OK\r\n"; }
-inline std::string valueReply(const std::string& v) { return v + "\r\n"; }
-inline std::string nilReply()                      { return "$-1\r\n"; }
-inline std::string delReply(int n)                 { return ":" + std::to_string(n) + "\r\n"; }
+// Build RESP array commands.
+inline std::string set(const std::string& key, const std::string& value) {
+    return "*3\r\n" + bulk("SET") + bulk(key) + bulk(value);
+}
+inline std::string get(const std::string& key) {
+    return "*2\r\n" + bulk("GET") + bulk(key);
+}
+inline std::string del(const std::string& key) {
+    return "*2\r\n" + bulk("DEL") + bulk(key);
+}
+
+// Expected replies (RESP).
+inline std::string okReply()                        { return "+OK\r\n"; }
+inline std::string valueReply(const std::string& v) { return bulk(v); }
+inline std::string nilReply()                       { return "$-1\r\n"; }
+inline std::string delReply(int n)                  { return ":" + std::to_string(n) + "\r\n"; }
 
 }  // namespace proto
 
@@ -204,6 +213,10 @@ protected:
 
 ServerProcess* StoreTest::server_ = nullptr;
 
+class CommandParserTest : public ::testing::Test {
+	
+};
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -251,6 +264,16 @@ TEST_F(StoreTest, ValuesPersistAcrossConnections) {
     // New connection should still see the value (state lives in the server).
     Client reader(proto::kPort);
     EXPECT_EQ(reader.request(proto::get("shared")), proto::valueReply("hello"));
+}
+
+TEST_F(CommandParserTest, CommandParserBasic) {
+	CommandParser cmdp("*3\r\n$3\r\nSET\r\n$8\r\ngreeting\r\n$11\r\nhello world\r\n");
+
+	Command cmd(cmdp.get_parsed_arguments());
+	
+	EXPECT_EQ(cmd.type, CommandType::SET);
+	EXPECT_EQ(cmd.key, "greeting");
+	EXPECT_EQ(cmd.val, "hello world");
 }
 
 }  // namespace
