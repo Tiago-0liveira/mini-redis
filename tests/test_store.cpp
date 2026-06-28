@@ -37,6 +37,7 @@
 
 #include "../src/command_parser.hpp"
 #include "../src/command.hpp"
+#include "../src/store.hpp"
 
 // ---------------------------------------------------------------------------
 // PROTOCOL — edit this section to match your server.
@@ -217,6 +218,10 @@ class CommandParserTest : public ::testing::Test {
 	
 };
 
+class BasicStoreTest : public ::testing::Test {
+	
+};
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -274,6 +279,20 @@ TEST_F(CommandParserTest, CommandParserBasic) {
 	EXPECT_EQ(cmd.type, CommandType::SET);
 	EXPECT_EQ(cmd.key, "greeting");
 	EXPECT_EQ(cmd.val, "hello world");
+}
+
+
+TEST_F(BasicStoreTest, BasicStoreTest) {
+	Store store;
+
+	auto val = store.get("123");
+	EXPECT_EQ(val, std::nullopt);
+	store.set("123", "123");
+	val = store.get("123");
+	EXPECT_EQ(val, "123");
+	store.del("123");
+	val = store.get("123");
+	EXPECT_EQ(val, std::nullopt);
 }
 
 }  // namespace
