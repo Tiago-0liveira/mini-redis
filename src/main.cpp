@@ -1,6 +1,8 @@
 #include <iostream>
 #include <cstdint>
 #include <cstdlib>
+#include "server.hpp"
+
 
 int main(int argc, char* argv[]) {
     uint16_t port = 6380;  // default port (6379 is real Redis)
@@ -11,7 +13,9 @@ int main(int argc, char* argv[]) {
 
     std::cout << "mini-redis starting on port " << port << std::endl;
 
-    // Next step: create Server object and call server.run()
+    Server sv(port);
+
+    sv.run();
 
     return 0;
 }
