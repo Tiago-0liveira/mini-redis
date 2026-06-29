@@ -1,5 +1,6 @@
 #include "server.hpp"
 #include "command.hpp"
+#include "command_executor.hpp"
 #include "command_parser.hpp"
 
 #include <iostream>
@@ -11,7 +12,7 @@
 void Server::run()
 {
     int server_fd = socket(AF_INET, SOCK_STREAM, 0);
-    
+
     int opt = 1;
     setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
@@ -25,7 +26,7 @@ void Server::run()
         std::cout << "Could not bind!\n";
         return ;
     }
-    
+
     if (listen(server_fd, 10) < 0)
     {
         std::cout << "Could not listen!\n";
@@ -36,22 +37,23 @@ void Server::run()
     sockaddr_in client_addr{};
     socklen_t client_len = sizeof(client_addr);
 
+    Store store;
+
     while (true) {
     	bzero(&client_addr, client_len);
-    
-        int client_fd = accept(server_fd, (sockaddr*)&client_addr, &client_len);
-        std::cout << "client_fd: " << client_fd << std::endl;
 
-        char buffer[4096]{};
-        ssize_t bytes = read(client_fd, buffer, sizeof(buffer) - 1);
-        
-        std::cout << "Received: " << bytes << "bytes:  " << buffer << "\n";
-        std::string cmd_buffer(buffer);
-        
-        CommandParser parser(cmd_buffer);
-        
-        const char* response = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
-        write(client_fd, response, strlen(response));
+        int client_fd = accept(server_fd, (sockaddr*)&client_addr, &client_len);
+
+        std::string buffer(4096, 0);
+        ssize_t bytes = read(client_fd, buffer.data(), buffer.size() - 1);
+        (void) bytes;
+
+        CommandParser parser(buffer);
+        Command cmd(parser.get_parsed_arguments());
+        std::string response = execute_command(cmd, store);
+        std::cout << "Response: " << response << std::endl;
+
+        write(client_fd, response.data(), response.size());
         close(client_fd);
     }
 

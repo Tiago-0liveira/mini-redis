@@ -1,4 +1,5 @@
 #include "command.hpp"
+#include <unordered_map>
 
 static const std::unordered_map<std::string, CommandType> CommandTypeStrings = { 
 	{ "SET", CommandType::SET },

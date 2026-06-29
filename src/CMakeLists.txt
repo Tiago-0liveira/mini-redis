@@ -3,6 +3,8 @@ add_library(mini-redis-lib STATIC
     command_parser.cpp
     store.cpp
     command.cpp
+    command_executor.cpp
+    response_builder.cpp
 )
 
 target_include_directories(mini-redis-lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
